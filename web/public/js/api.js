@@ -59,6 +59,7 @@ export const api = {
   setPassphrase: (passphrase) => request('/api/identity/passphrase', { method: 'POST', body: { passphrase } }),
   uploadRecoveryFile: (bytes) => request('/api/identity/file', { method: 'POST', body: bytes, raw: true }),
   probeIdentity: () => request('/api/identity/probe', { method: 'POST', body: {} }),
+  setupPaykit: () => request('/api/paykit/setup', { method: 'POST', body: {} }),
   clearIdentity: () => request('/api/identity/clear', { method: 'POST', body: {} }),
 
   startProvider: () => request('/api/provider/start', { method: 'POST', body: {} }),

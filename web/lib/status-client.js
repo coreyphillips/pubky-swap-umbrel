@@ -30,6 +30,7 @@ const ENDPOINTS = {
   swaps: { path: '/swaps', every: 3000, idle: 20000, timeout: 8000 },
   earnings: { path: '/earnings', every: 30000, idle: 120000, timeout: 8000 },
   offer: { path: '/offer', every: 15000, idle: 60000, timeout: 5000 },
+  descriptor: { path: '/descriptor', every: 30000, idle: 120000, timeout: 5000, allow404: true },
 };
 
 function emptyEntry() {
@@ -127,15 +128,21 @@ class StatusClient {
         headers: { authorization: `Bearer ${this.token}` },
         signal: AbortSignal.timeout(spec.timeout),
       });
-      if (!res.ok) throw new Error(`status API answered ${res.status}`);
-      const value = await res.json();
+      let value;
+      if (spec.allow404 && res.status === 404) {
+        value = null;
+      } else {
+        if (!res.ok) throw new Error(`status API answered ${res.status}`);
+        value = await res.json();
+      }
       if (this.entries.get(name) !== entry) return;
       const before = entry.value === null ? null : JSON.stringify(entry.value);
+      const after = value === null ? null : JSON.stringify(value);
       entry.value = value;
       entry.fetchedAt = Date.now();
       entry.error = null;
       entry.failures = 0;
-      changed = before !== JSON.stringify(value);
+      changed = before !== after;
     } catch (e) {
       if (this.entries.get(name) !== entry) return;
       entry.failures = (entry.failures || 0) + 1;

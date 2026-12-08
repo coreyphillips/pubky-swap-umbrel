@@ -22,6 +22,7 @@ const accessPolicy = require('./lib/access-policy');
 const secrets = require('./lib/secrets');
 const engine = require('./lib/engine');
 const doctor = require('./lib/doctor');
+const paykit = require('./lib/paykit');
 const snapshot = require('./lib/snapshot');
 const { LogBuffer } = require('./lib/logbuf');
 const { Redactor } = require('./lib/redact');
@@ -165,6 +166,14 @@ const routes = [
   ['POST', '/api/identity/probe', async (req, res) => {
     guardMutation(req);
     sendJson(res, 200, await taker.probeIdentity());
+  }],
+
+  ['POST', '/api/paykit/setup', async (req, res) => {
+    guardMutation(req);
+    const result = await paykit.setup({ logs });
+    statusClient.refresh('descriptor');
+    broadcast();
+    sendJson(res, 200, result);
   }],
 
   ['POST', '/api/identity/clear', async (req, res) => {

@@ -12,7 +12,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends protobuf-compil
 
 ARG PUBKY_SWAP_REPO=https://github.com/coreyphillips/pubky-swap.git
 # Pin the reviewed engine source and retain its lockfile when rebuilding an app version.
-ARG PUBKY_SWAP_REF=03216e6b415a95da57b5bb7c03a1d9802115598e
+ARG PUBKY_SWAP_REF=93b9cb00a3acf943654cc61a753ea46aae86d6b8
 ARG TARGETARCH
 
 WORKDIR /src
@@ -53,6 +53,10 @@ RUN --mount=type=cache,id=pubky-swap-target-${TARGETARCH},target=/src/target,sha
 RUN /usr/local/bin/swap-provider --help | grep -q -- '--status-addr' \
     && /usr/local/bin/swap-provider --help | grep -q -- '--access-policy-file' \
     && /usr/local/bin/swap-provider --help | grep -q -- '--check-access-policy' \
+    && /usr/local/bin/swap-provider --help | grep -q -- '--no-homeserver' \
+    && /usr/local/bin/swap-provider --help | grep -q -- '--fund-within-secs' \
+    && /usr/local/bin/swap-provider --help | grep -q -- '--wake-gateway' \
+    && /usr/local/bin/swap-provider --help | grep -q -- '--paykit-setup' \
     && /usr/local/bin/swap-client --help | grep -q -- '--resume-only' \
     && /usr/local/bin/swap-client --help | grep -q -- '--quote-only' \
     && /usr/local/bin/swap-client --help | grep -q -- '--negotiation'

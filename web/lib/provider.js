@@ -47,6 +47,7 @@ const FATAL_PATTERNS = [
   { kind: 'network-mismatch', re: /network mismatch: provider configured for/i },
   { kind: 'mainnet-safety', re: /unsafe mainnet config:/i },
   { kind: 'timelocks', re: /unusable timelock configuration|timelock parameters are unsatisfiable/i },
+  { kind: 'transport', re: /broadcast_offer sends the offer|without a homeserver/i },
   { kind: 'identity', re: /no Pubky identity configured|use exactly one/i },
   { kind: 'config', re: /^error: |assembling the configuration/im },
 ];
@@ -314,6 +315,7 @@ class Provider {
       engineVersion: status.version || null,
       protocolVersion: status.protocol_version == null ? null : status.protocol_version,
       capable: status.capable == null ? null : status.capable,
+      homeserver: status.homeserver == null ? null : Boolean(status.homeserver),
       directions: status.directions || null,
       inFlight: status.in_flight == null ? null : status.in_flight,
       committedSat: status.committed_sat == null ? null : status.committed_sat,

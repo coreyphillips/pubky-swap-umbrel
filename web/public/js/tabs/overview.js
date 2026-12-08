@@ -199,6 +199,7 @@ function offerCard(snap) {
     ['Your fee', `${fmt.sats(o.base_fee_sat)} + ${(o.fee_ppm / 10000).toFixed(2)}%`],
     ['Miner fee', `${fmt.sats(o.onchain_fee_sat)} at ${o.fee_rate_sat_vb} sat/vB, charged on top`],
     ['Confirmations', String(o.required_confirmations)],
+    ['Funding window', o.fund_within_secs ? fmt.duration(o.fund_within_secs) : null],
     ['Refund timeout', `${o.htlc_timeout_blocks} blocks (${fmt.blocksToTime(o.htlc_timeout_blocks)})`],
   ];
   return c.card({

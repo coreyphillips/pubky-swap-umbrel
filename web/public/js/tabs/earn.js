@@ -219,7 +219,9 @@ function offerCard(snap) {
       ['Fee', `${fmt.sats(o.base_fee_sat)} + ${(o.fee_ppm / 10000).toFixed(2)}%, plus ${fmt.sats(o.onchain_fee_sat)} miner fee`],
       ['On 500,000 sat', `they pay ${fmt.sats(fmt.feeOn(500000, o.base_fee_sat, o.fee_ppm) + o.onchain_fee_sat)} in total fees`],
       ['Confirmations', String(o.required_confirmations)],
+      ['Funding window', o.fund_within_secs ? fmt.duration(o.fund_within_secs) : null],
       ['Refund timeout', `${o.htlc_timeout_blocks} blocks (${fmt.blocksToTime(o.htlc_timeout_blocks)})`],
+      ['Mobile wakes', Array.isArray(o.features) && o.features.includes('swap-wake-v1') ? 'enabled' : null],
       ['Lightning node', o.lightning_node_id ? fmt.shortKey(o.lightning_node_id, 8) : null],
     ]));
 }

@@ -96,8 +96,11 @@ function providerConfig(cfg, statusAddr) {
     invoice_expiry_secs: cfg.invoiceExpiry,
     max_routing_fee_msat: cfg.maxRoutingFeeMsat,
     quote_ttl_secs: cfg.quoteTtl,
-    broadcast_offer: cfg.broadcastOffer,
+    fund_within_secs: cfg.fundWithinSecs,
+    homeserver: cfg.useHomeserver !== false,
+    broadcast_offer: cfg.useHomeserver === false ? false : cfg.broadcastOffer,
     allow_unsafe: cfg.allowUnsafe,
+    wake_gateways: Array.isArray(cfg.wakeGateways) && cfg.wakeGateways.length ? cfg.wakeGateways : undefined,
 
     max_concurrent_swaps: cfg.maxConcurrentSwaps,
     max_concurrent_per_peer: cfg.maxConcurrentPerPeer,
