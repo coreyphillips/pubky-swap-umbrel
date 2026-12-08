@@ -39,6 +39,9 @@ const DEFAULTS = {
   invoiceExpiry: 18000,
   maxRoutingFeeMsat: 10000,
   quoteTtl: 300,
+  fundWithinSecs: 300,
+  useHomeserver: true,
+  wakeGateways: [],
   broadcastOffer: false,
   allowUnsafe: false,
 
@@ -84,6 +87,7 @@ const NUMERIC = {
   invoiceExpiry: [60, 86400],
   maxRoutingFeeMsat: [0, 1e12],
   quoteTtl: [30, 3600],
+  fundWithinSecs: [1, 3600],
   maxConcurrentSwaps: [1, 1000],
   maxConcurrentPerPeer: [1, 100],
   maxTotalExposureSat: [0, 1e12],
@@ -95,7 +99,45 @@ const NUMERIC = {
   takerMinConfirmations: [1, 12],
 };
 
-const BOOLEAN = ['broadcastOffer', 'allowUnsafe', 'explorerLinks', 'setupComplete'];
+const BOOLEAN = ['useHomeserver', 'broadcastOffer', 'allowUnsafe', 'explorerLinks', 'setupComplete'];
+const MAX_WAKE_GATEWAYS = 16;
+const CONTROL_CHARS = /[\x00-\x1f\x7f]/;
+
+function normalizeWakeGateways(list) {
+  if (!Array.isArray(list)) throw new Error('wake gateways must be a list of HTTPS URLs');
+  const seen = new Set();
+  const out = [];
+  for (const raw of list) {
+    if (typeof raw !== 'string') throw new Error('each wake gateway must be a URL string');
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+    if (trimmed.length > 512 || CONTROL_CHARS.test(trimmed)) {
+      throw new Error('wake gateway URL contains invalid characters or is too long');
+    }
+    let parsed;
+    try { parsed = new URL(trimmed); } catch {
+      throw new Error(`invalid wake gateway URL: ${trimmed}`);
+    }
+    if (parsed.protocol !== 'https:' || !parsed.hostname) {
+      throw new Error(`wake gateway must use https://: ${trimmed}`);
+    }
+    if (parsed.username || parsed.password) {
+      throw new Error('wake gateway URL must not contain credentials');
+    }
+    if (parsed.search || parsed.hash) {
+      throw new Error(`wake gateway must be a base URL without query or fragment: ${trimmed}`);
+    }
+    const normalized = parsed.toString().replace(/\/+$/, '');
+    if (!seen.has(normalized)) {
+      seen.add(normalized);
+      out.push(normalized);
+    }
+  }
+  if (out.length > MAX_WAKE_GATEWAYS) {
+    throw new Error(`at most ${MAX_WAKE_GATEWAYS} wake gateways are allowed`);
+  }
+  return out;
+}
 
 let cache = null;
 
@@ -103,7 +145,9 @@ function load() {
   if (cache) return cache;
   let stored = {};
   try { stored = JSON.parse(fs.readFileSync(paths.settings, 'utf8')); } catch {}
-  cache = { ...DEFAULTS, ...(stored && typeof stored === 'object' ? stored : {}) };
+  const merged = { ...DEFAULTS, ...(stored && typeof stored === 'object' ? stored : {}) };
+  merged.wakeGateways = Array.isArray(merged.wakeGateways) ? [...merged.wakeGateways] : [];
+  cache = merged;
   return cache;
 }
 
@@ -164,6 +208,16 @@ function apply(patch) {
     const addr = body.takerClaimAddress.trim();
     if (addr && !/^[a-z0-9]{14,90}$/i.test(addr)) throw new Error('that does not look like a Bitcoin address');
     cfg.takerClaimAddress = addr;
+  }
+  if (body.wakeGateways !== undefined) {
+    cfg.wakeGateways = normalizeWakeGateways(body.wakeGateways);
+  }
+
+  if (cfg.useHomeserver === false) {
+    if (body.broadcastOffer === true) {
+      throw new Error('offer broadcast requires a Pubky homeserver');
+    }
+    cfg.broadcastOffer = false;
   }
 
   if (cfg.maxAmount < cfg.minAmount) throw new Error('the largest swap must be at least the smallest');
@@ -244,4 +298,4 @@ function migrateLegacy() {
   };
 }
 
-module.exports = { DEFAULTS, NETWORK, IS_MAINNET, load, save, apply, invalidate, migrateLegacy };
+module.exports = { DEFAULTS, NETWORK, IS_MAINNET, load, save, apply, invalidate, migrateLegacy, normalizeWakeGateways };

@@ -14,6 +14,7 @@ import { describeProvider, providerControls } from '../providerstate.js';
 
 let logView = null;
 let advancedOpen = false;
+let advancedDirty = false;
 let electrumDirty = false;
 
 export default {
@@ -41,13 +42,31 @@ export default {
     fill(root.querySelector('#stIdentity'), identityCard(snap));
     fill(root.querySelector('#stDiag'), diagnosticsCard(snap));
     if (!electrumDirty) fill(root.querySelector('#stElectrum'), electrumCard(snap));
-    fill(root.querySelector('#stAdvanced'), advancedCard(snap));
+    if (!advancedDirty) fill(root.querySelector('#stAdvanced'), advancedCard(root, snap));
     fill(root.querySelector('#stProvider'), providerCard(snap));
     fill(root.querySelector('#stDanger'), dangerCard(snap));
   },
 
+  deactivate() {
+    electrumDirty = false;
+    advancedDirty = false;
+  },
+
   onLog(lines) { if (logView) logView.append(lines); },
 };
+
+function describePaykit(snap) {
+  if (snap.settings.useHomeserver === false) return 'disabled (no homeserver)';
+  const d = snap.descriptor;
+  if (d && !d.expired) {
+    const ttl = d.valid_for_secs != null ? `, valid ${fmt.duration(Math.max(0, d.valid_for_secs))}` : '';
+    const gen = d.key_generation != null ? `gen ${d.key_generation}` : 'active';
+    return `published (${gen}${ttl})`;
+  }
+  const check = ((snap.health && snap.health.checks) || []).find((item) => item.name === 'paykit');
+  if (check && check.status === 'pass') return 'ready (descriptor pending)';
+  return 'not published yet';
+}
 
 function identityCard(snap) {
   const kind = snap.setup.identity;
@@ -59,18 +78,45 @@ function identityCard(snap) {
       el('div.actions', {}, c.button({ label: 'Load an identity', variant: 'primary', onClick: () => location.hash = '#/setup' })));
   }
 
+  const actions = [
+    c.button({ label: 'Replace identity', onClick: () => { location.hash = '#/setup'; } }),
+    roleButton(snap),
+  ];
+  if (snap.settings.useHomeserver !== false) {
+    actions.push(c.button({
+      label: 'Publish Paykit identity',
+      busyLabel: 'Publishing',
+      onClick: async () => {
+        try {
+          const res = await api.setupPaykit();
+          const unchanged = res.registry === 'unchanged'
+            && res.authorization === 'unchanged'
+            && res.delegation === 'unchanged';
+          toast(
+            unchanged
+              ? `Paykit identity already up to date (generation ${res.generation})`
+              : `Paykit identity published (generation ${res.generation})`,
+            'ok',
+          );
+          api.runDiagnostics().catch(() => {});
+        } catch (e) {
+          toast(e.message, 'bad');
+        }
+      },
+    }));
+  }
+
   return c.card({ title: 'Identity' },
     c.detail([
       ['Your pubky', pubky ? c.copyText(pubky) : el('span.muted', { text: 'shown once the provider is running' })],
       ['Loaded from', kind === 'file' ? 'a recovery file' : 'a recovery phrase'],
       ['Passphrase', snap.setup.hasPassphrase ? 'set' : 'not set'],
       ['Role', { earn: 'earning only', taker: 'swapping your own funds only', both: 'both' }[snap.setup.role]],
+      ['Paykit discovery', describePaykit(snap)],
     ]),
     el('p.small.muted', { style: { 'margin-top': 'var(--s-3)' } },
       'Replacing your identity gives you a different pubky. Anyone holding the old one will not reach you.'),
-    el('div.actions', {},
-      c.button({ label: 'Replace identity', onClick: () => { location.hash = '#/setup'; } }),
-      roleButton(snap)));
+    el('div.actions', {}, ...actions));
 }
 
 function roleButton(snap) {
@@ -174,34 +220,45 @@ function electrumCard(snap) {
       })));
 }
 
-function advancedCard(snap) {
+function advancedCard(root, snap) {
   const s = snap.settings;
   const toggle = c.button({
     label: advancedOpen ? 'Hide advanced' : 'Show advanced', size: 'sm',
-    onClick: () => { advancedOpen = !advancedOpen; },
+    onClick: () => {
+      advancedOpen = !advancedOpen;
+      if (!advancedOpen) advancedDirty = false;
+      const slot = root && root.querySelector('#stAdvanced');
+      if (slot) fill(slot, advancedCard(root, snap));
+    },
   });
 
   if (!advancedOpen) {
     return c.card({ title: 'Advanced', actions: [toggle] },
-      el('p.small.muted', { text: 'Confirmations, fee floor, invoice expiry, routing fee cap and quote lifetime.' }));
+      el('p.small.muted', { text: 'Confirmations, fee floor, funding window, homeserver mode, wake gateways, and quote lifetime.' }));
   }
 
+  const markDirty = () => { advancedDirty = true; };
+
   const confirmations = c.numberField({
-    label: 'Confirmations required', value: s.confirmations, min: 1, max: 12,
+    label: 'Confirmations required', value: s.confirmations, min: 1, max: 12, onInput: markDirty,
     hint: 'How deep a funding must be before the provider acts on it.',
   });
   const feeRate = c.numberField({
-    label: 'On-chain fee floor', value: s.onchainFeeRate, min: 1, max: 1000, unit: 'sat/vB',
+    label: 'On-chain fee floor', value: s.onchainFeeRate, min: 1, max: 1000, unit: 'sat/vB', onInput: markDirty,
     hint: 'The lowest rate this node will price claims and refunds at.',
   });
   const invoiceExpiry = c.numberField({
-    label: 'Hold invoice expiry', value: s.invoiceExpiry, min: 60, max: 86400, unit: 's',
+    label: 'Hold invoice expiry', value: s.invoiceExpiry, min: 60, max: 86400, unit: 's', onInput: markDirty,
     hint: 'Raised automatically if it is shorter than the counterparty will accept, which is about five hours.',
   });
-  const routingFee = c.numberField({ label: 'Routing fee cap', value: s.maxRoutingFeeMsat, min: 0, max: 1e12, unit: 'msat' });
-  const quoteTtl = c.numberField({ label: 'Quote lifetime', value: s.quoteTtl, min: 30, max: 3600, unit: 's' });
+  const routingFee = c.numberField({ label: 'Routing fee cap', value: s.maxRoutingFeeMsat, min: 0, max: 1e12, unit: 'msat', onInput: markDirty });
+  const quoteTtl = c.numberField({ label: 'Quote lifetime', value: s.quoteTtl, min: 30, max: 3600, unit: 's', onInput: markDirty });
+  const fundWithinSecs = c.numberField({
+    label: 'Funding window', value: s.fundWithinSecs ?? 300, min: 1, max: 3600, unit: 's', onInput: markDirty,
+    hint: 'Declared time to fund your leg once the counterparty side is confirmed.',
+  });
   const timeoutBlocks = c.numberField({
-    label: 'Refund timeout', value: s.timeoutBlocks, min: 18, max: 1008, unit: 'blocks',
+    label: 'Refund timeout', value: s.timeoutBlocks, min: 18, max: 1008, unit: 'blocks', onInput: markDirty,
     hint: `${fmt.blocksToTime(s.timeoutBlocks)} at the current setting.`,
   });
 
@@ -230,38 +287,91 @@ function advancedCard(snap) {
   feeRate.input.addEventListener('input', renderUnsafe);
   renderUnsafe();
 
+  const homeserverInput = el('input', { attrs: { type: 'checkbox', checked: s.useHomeserver !== false || undefined } });
+  const homeserver = el('label.check', {},
+    homeserverInput,
+    el('span', { text: 'Connect to Pubky homeserver (turn off for iroh direct only; disables DMs, offer broadcast, and Paykit discovery)' }));
+
+  const broadcastInput = el('input', {
+    attrs: {
+      type: 'checkbox',
+      checked: (s.useHomeserver !== false && s.broadcastOffer) || undefined,
+      disabled: s.useHomeserver === false || undefined,
+    },
+  });
   const broadcast = el('label.check', {},
-    el('input', { attrs: { type: 'checkbox', checked: s.broadcastOffer || undefined } }),
+    broadcastInput,
     el('span', { text: 'Push your offer to people who already follow you, when the provider starts' }));
+
+  homeserverInput.addEventListener('change', () => {
+    markDirty();
+    if (!homeserverInput.checked) {
+      broadcastInput.checked = false;
+      broadcastInput.disabled = true;
+    } else {
+      broadcastInput.disabled = false;
+    }
+  });
+  broadcastInput.addEventListener('change', markDirty);
+
+  const explorerInput = el('input', { attrs: { type: 'checkbox', checked: s.explorerLinks || undefined } });
+  explorerInput.addEventListener('change', markDirty);
   const explorer = el('label.check', {},
-    el('input', { attrs: { type: 'checkbox', checked: s.explorerLinks || undefined } }),
+    explorerInput,
     el('span', { text: 'Show block-explorer links (off by default: following a txid tells a third party which transactions are yours)' }));
 
-  const fields = { confirmations, feeRate, invoiceExpiry, routingFee, quoteTtl, timeoutBlocks };
+  const wakeGateways = el('textarea', {
+    attrs: {
+      rows: '3',
+      placeholder: 'https://wake.example.com',
+      spellcheck: 'false',
+      autocomplete: 'off',
+    },
+    class: 'mono',
+  });
+  wakeGateways.value = Array.isArray(s.wakeGateways) ? s.wakeGateways.join('\n') : '';
+  wakeGateways.addEventListener('input', markDirty);
+
+  const fields = { confirmations, feeRate, invoiceExpiry, routingFee, quoteTtl, fundWithinSecs, timeoutBlocks };
 
   return c.card({ title: 'Advanced', actions: [toggle] },
-    el('div.grid.c2', {}, confirmations, feeRate, timeoutBlocks, invoiceExpiry, routingFee, quoteTtl),
+    el('div.grid.c2', {}, confirmations, feeRate, timeoutBlocks, invoiceExpiry, routingFee, quoteTtl, fundWithinSecs),
     unsafeNote,
+    homeserver,
     broadcast,
     explorer,
+    c.field({
+      label: 'Wake gateways',
+      control: wakeGateways,
+      hint: 'Optional HTTPS base URLs (one per line) for mobile claim wakes (swap-wake-v1). Leave blank to disable.',
+    }),
     el('div.actions', {},
       c.button({
         label: 'Save', variant: 'primary', busyLabel: 'Saving',
         onClick: async () => {
           for (const f of Object.values(fields)) if (!f.validate()) return toast('Check the highlighted field', 'bad');
           const unsafeBox = unsafeNote.querySelector('input[type=checkbox]');
-          await api.saveSettings({
-            confirmations: confirmations.read(),
-            onchainFeeRate: feeRate.read(),
-            timeoutBlocks: timeoutBlocks.read(),
-            invoiceExpiry: invoiceExpiry.read(),
-            maxRoutingFeeMsat: routingFee.read(),
-            quoteTtl: quoteTtl.read(),
-            broadcastOffer: broadcast.querySelector('input').checked,
-            explorerLinks: explorer.querySelector('input').checked,
-            allowUnsafe: unsafeBox ? unsafeBox.checked : false,
-          });
-          toast('Saved. Restart the provider to apply.', 'ok');
+          const gateways = wakeGateways.value.split(/[\r\n,]+/).map((line) => line.trim()).filter(Boolean);
+          try {
+            await api.saveSettings({
+              confirmations: confirmations.read(),
+              onchainFeeRate: feeRate.read(),
+              timeoutBlocks: timeoutBlocks.read(),
+              invoiceExpiry: invoiceExpiry.read(),
+              maxRoutingFeeMsat: routingFee.read(),
+              quoteTtl: quoteTtl.read(),
+              fundWithinSecs: fundWithinSecs.read(),
+              useHomeserver: homeserverInput.checked,
+              broadcastOffer: homeserverInput.checked ? broadcastInput.checked : false,
+              explorerLinks: explorerInput.checked,
+              wakeGateways: gateways,
+              allowUnsafe: unsafeBox ? unsafeBox.checked : false,
+            });
+            advancedDirty = false;
+            toast('Saved. Restart the provider to apply.', 'ok');
+          } catch (e) {
+            toast(e.message, 'bad');
+          }
         },
       })));
 }
@@ -302,6 +412,7 @@ function providerCard(snap) {
     c.detail([
       ['Engine', p.engineVersion ? `pubky-swap ${p.engineVersion}` : null],
       ['Protocol', p.protocolVersion == null ? null : String(p.protocolVersion)],
+      ['Transport', p.homeserver == null ? null : (p.homeserver ? 'iroh + Pubky homeserver' : 'iroh direct only (no homeserver)')],
       ['In flight', p.inFlight == null ? null : String(p.inFlight)],
     ]),
     el('div.actions', {}, ...providerControls(snap)));

@@ -152,6 +152,7 @@ function quoteCard(q, snap) {
     ['You receive', fmt.sats(q.amount_sat)],
     ['Their fee', `${fmt.sats(q.fee_sat)} (${((q.fee_sat / q.amount_sat) * 100).toFixed(2)}%)`],
     ['Confirmations', `${q.confirmations}, about ${fmt.duration(q.confirmations * 600)}`],
+    ['Funding window', q.fund_within_secs ? fmt.duration(q.fund_within_secs) : null],
     ['Refund timeout', `${q.timeout_blocks} blocks (${fmt.blocksToTime(q.timeout_blocks)})`],
   ];
   if (q.service_fee_sat != null) {

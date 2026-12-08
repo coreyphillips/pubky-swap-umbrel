@@ -491,6 +491,7 @@ function parseQuoteLine(text) {
     timeout_blocks: Number(out.timeout_blocks || 0),
     confirmations: Number(out.confirmations || 0),
     valid_until_unix: out.valid_until_unix == null ? null : Number(out.valid_until_unix),
+    fund_within_secs: out.fund_within_secs == null ? null : Number(out.fund_within_secs),
     quote_id: out.quote_id || null,
   };
 }

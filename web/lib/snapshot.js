@@ -50,6 +50,7 @@ function build({ provider, statusClient, taker, notices, health }) {
     provider: providerView,
     health: buildHealth(statusClient, health, now),
     offer: buildOffer(statusClient, now),
+    descriptor: buildDescriptor(statusClient, now),
     limits: buildLimits(statusClient),
     earnings: statusClient.value('earnings'),
     swaps: buildSwaps(statusClient),
@@ -136,6 +137,25 @@ function buildOffer(statusClient, now) {
     min_is_fee_driven: effective > (Number(offer.min_amount_sat) || 0),
     valid_for_secs: validFor,
     expired: validFor != null && validFor <= 0,
+  };
+}
+
+function buildDescriptor(statusClient, now) {
+  const d = statusClient.value('descriptor');
+  if (!d || typeof d !== 'object') return null;
+  const profile = Array.isArray(d.profiles) ? d.profiles[0] : null;
+  const validUntil = d.valid_until != null ? Number(d.valid_until) : null;
+  const validFor = validUntil != null ? validUntil - now : null;
+  return {
+    published: true,
+    key_generation: d.key_generation == null ? null : Number(d.key_generation),
+    seq: d.seq == null ? null : Number(d.seq),
+    created_at: d.created_at == null ? null : Number(d.created_at),
+    valid_until: validUntil,
+    valid_for_secs: validFor,
+    expired: validFor != null && validFor <= 0,
+    offer_id: profile && profile.terms ? profile.terms.offer_id || null : null,
+    edges_count: profile && Array.isArray(profile.edges) ? profile.edges.length : 0,
   };
 }
 
