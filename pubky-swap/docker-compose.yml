@@ -21,7 +21,7 @@ services:
     # version's build published, and proves it exists: main must never name an image that has not
     # been built yet, or every Umbrel that syncs the store tries to pull something that is not
     # there and hangs on "Starting". See .github/workflows/check-release.yml.
-    image: ghcr.io/coreyphillips/pubky-swap-app:0.2.8@sha256:541554de6fc08497519587e2944142ddd774a4cf70438128a94f64d5df71e194
+    image: ghcr.io/coreyphillips/pubky-swap-app:0.2.9@sha256:c38563bba1383f23513cfa6220bfe083a01190d1ede932bcbbf487d26a998914
     restart: on-failure
     init: true
     stop_grace_period: 1m

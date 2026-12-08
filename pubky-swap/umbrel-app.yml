@@ -2,7 +2,7 @@ manifestVersion: 1
 id: pubky-swap
 category: bitcoin
 name: Pubky Swap
-version: "0.2.8"
+version: "0.2.9"
 tagline: Run a self-hosted Lightning to on-chain swap provider on your own node
 icon: https://raw.githubusercontent.com/coreyphillips/pubky-swap-umbrel/main/pubky-swap/icon.svg
 gallery:
@@ -45,20 +45,17 @@ dependencies:
   # whichever server is installed without declaring anything.
   - lightning
 releaseNotes: >-
-  Upgrades the swap engine to pubky-swap 93b9cb0 with Paykit capabilities support (including
-  section 13.1), signed capability descriptors, seed-restore swap listings (swap-list-v1),
-  reverse-swap LND balance checks to prevent overcommitting, and stronger claim recovery on
-  settled swaps.
+  Redesigned the dashboard UI and app icon to match pubky-app with an obsidian dark theme
+  (#05050a), electric lime brand accents (#c8ff00), self-hosted Inter Tight typography,
+  full-pill controls, and updated 2x retina store gallery screenshots.
 
 
-  Settings now includes one-click Paykit identity publishing and live descriptor status, an
-  optional homeserver-free mode (iroh direct and session swaps only), configurable funding
-  window (fund_within_secs) shown on offers and quotes, and an HTTPS wake gateway allowlist
-  for mobile claim notifications (swap-wake-v1).
+  Built on the pubky-swap 93b9cb0 engine with Paykit identity setup and descriptor status,
+  optional homeserver-free mode, configurable funding window, and HTTPS wake gateway support.
 
 
-  Updating from 0.2.5, 0.2.6, or 0.2.7 needs no storage migration. Updating from 0.2.4 or
-  earlier still requires the storage migration introduced in 0.2.5: stop the app and follow
+  Updating from 0.2.5 through 0.2.8 needs no storage migration. Updating from 0.2.4 or earlier
+  still requires the storage migration introduced in 0.2.5: stop the app and follow
   https://github.com/coreyphillips/pubky-swap-umbrel/blob/main/docs/STORAGE_MIGRATION.md first.
 
 
