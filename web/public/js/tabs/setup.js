@@ -106,6 +106,7 @@ function riskStep(advance) {
       el('li', { text: 'A swap can tie up funds for about a day. When something goes wrong mid-swap, the way out is a timelock. You wait for it. There is no way to speed it up.' }),
       el('li', { text: 'Some keys exist only here. If you delete this app\'s data while a swap is unfinished, the coins in that swap become unspendable by anyone.' })),
     el('p', { text: 'Start with an amount you would not mind losing.' }),
+    el('p.small.muted', { text: 'You run your own swap service, independently of Synonym. You are responsible for your funds, your node and complying with the laws where you live. Provided “as is” under the MIT license.' }),
     el('label.check', {}, agree, el('span', { text: 'I understand.' })),
     el('div.actions', {}, next));
 }

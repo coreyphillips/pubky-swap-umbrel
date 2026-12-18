@@ -29,6 +29,10 @@ description: >-
   regtest against real LND, and every fund-touching path has regression tests. It has **not** had
   a third-party security review. Atomic-swap bugs can lose funds. Start with small limits and only
   risk what you can afford to lose.
+
+
+  You run your own swap service, independently of Synonym. You are responsible for your funds,
+  your node and complying with the laws where you live. Provided “as is” under the MIT license.
 developer: Corey Phillips
 website: https://github.com/coreyphillips/pubky-swap
 submitter: Corey Phillips
