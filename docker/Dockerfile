@@ -12,7 +12,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends protobuf-compil
 
 ARG PUBKY_SWAP_REPO=https://github.com/coreyphillips/pubky-swap.git
 # Pin the reviewed engine source and retain its lockfile when rebuilding an app version.
-ARG PUBKY_SWAP_REF=93b9cb00a3acf943654cc61a753ea46aae86d6b8
+ARG PUBKY_SWAP_REF=d813549b553ffe7a75448d16581c46e7f81c5776
 ARG TARGETARCH
 
 WORKDIR /src

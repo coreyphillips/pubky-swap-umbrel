@@ -10,6 +10,7 @@ import * as fmt from '../format.js';
 import * as c from '../components.js';
 import { track, describeSwap, retryPhrase } from '../swapview.js';
 import { connectionDetails, connectionQr } from '../connect.js';
+import { paykitPrompt } from '../paykit.js';
 
 export default {
   id: 'overview',
@@ -28,7 +29,7 @@ export default {
   },
 
   render(root, snap) {
-    fill(root.querySelector('#ovHealth'), healthCard(snap));
+    fill(root.querySelector('#ovHealth'), healthCard(snap), paykitPrompt(snap));
     fill(root.querySelector('#ovConnect'), connectCard(snap));
     fill(root.querySelector('#ovExposure'), exposureCard(snap));
     fill(root.querySelector('#ovEarnings'), earningsCard(snap));

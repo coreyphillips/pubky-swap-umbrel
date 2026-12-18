@@ -12,7 +12,7 @@ import * as c from '../components.js';
 import { api } from '../api.js';
 import { toast } from '../toast.js';
 
-const STEPS = ['Risk', 'Role', 'Identity', 'Your node', 'Done'];
+const STEPS = ['Risk', 'Role', 'Identity', 'Your node', 'Paykit', 'Done'];
 
 let step = 0;
 let role = 'both';
@@ -23,9 +23,11 @@ let probed = null;
 // about, so it is the one place that needs this.
 let host = null;
 let snapshot = null;
-// The node check is kicked off once when the step is first shown, not on every re-render: `draw()`
-// runs on every store update, and a diagnostics run spawns a process.
-let diagnosticsRequested = false;
+// Tie the report to the identity just confirmed, even when another provider is live.
+let nodeReport = null;
+let publishing = false;
+let publishError = null;
+let publishedGeneration = null;
 
 export default {
   id: 'setup',
@@ -37,12 +39,23 @@ export default {
   },
 
   render(root, snap) {
+    const alreadyMounted = host === root;
     host = root;
     snapshot = snap;
+    // Live updates during identity import must not replace the form or its confirmation.
+    if (step <= 2 && alreadyMounted) return;
     draw();
   },
 
-  enter() { step = 0; probed = null; diagnosticsRequested = false; },
+  enter() {
+    step = 0;
+    role = 'both';
+    probed = null;
+    nodeReport = null;
+    publishError = null;
+    publishedGeneration = null;
+    host = null;
+  },
 };
 
 function advance(next) {
@@ -56,7 +69,7 @@ function draw() {
   if (!body) return;
   fill(body,
     el('div.setup-steps', {}, ...STEPS.map((label, i) =>
-      el('span.setup-pip', {
+      i === 4 && !offersPaykit(snapshot) ? null : el('span.setup-pip', {
         text: label,
         dataset: { state: i === step ? 'current' : i < step ? 'done' : 'todo' },
       }))),
@@ -68,7 +81,12 @@ function renderStep(snap) {
   if (step === 1) return roleStep(advance);
   if (step === 2) return identityStep(advance, snap);
   if (step === 3) return nodeStep(advance, snap);
+  if (step === 4) return paykitStep();
   return doneStep(advance, snap);
+}
+
+function offersPaykit(snap) {
+  return role !== 'taker' && snap.settings.useHomeserver !== false;
 }
 
 /** Said once, properly, so the rest of the panel does not have to nag. */
@@ -171,13 +189,15 @@ function identityStep(advance, snap) {
         fill(result, c.skeleton({ height: 60 }));
         const { pubky } = await api.probeIdentity();
         probed = pubky;
+        publishedGeneration = null;
+        publishError = null;
         phrase.value = '';
         passphrase.value = '';
         fill(result,
           c.note('This is the identity you just loaded.', {
             tone: 'ok',
             title: 'Identity loaded',
-            actions: [c.button({ label: 'Continue', variant: 'primary', onClick: () => advance(3) })],
+            actions: [c.button({ label: 'Continue', variant: 'primary', onClick: checkNode })],
           }),
           el('div', { style: { 'margin-top': 'var(--s-2)' } }, c.copyText(pubky)),
           el('p.small.muted', { style: { 'margin-top': 'var(--s-2)' },
@@ -213,30 +233,44 @@ function identityStep(advance, snap) {
  * quotes harmlessly and rejects every request, so continuing is a real choice. A taker that cannot
  * execute would fund an HTLC it has no way to drive, so it is not.
  */
+async function checkNode() {
+  // A running provider may still report on the previous identity. Use this check's own result.
+  const identity = probed;
+  nodeReport = null;
+  advance(3);
+  try {
+    const { report } = await api.runDiagnostics();
+    if (identity === probed) nodeReport = report;
+  } catch (error) {
+    if (identity === probed) nodeReport = { error: error.message, capable: false };
+  }
+  if (step === 3 && identity === probed) draw();
+}
+
 function nodeStep(advance, snap) {
-  const h = snap.health || {};
+  const h = nodeReport || {};
   const body = el('div');
 
   const rerun = c.button({
     label: 'Check again', busyLabel: 'Checking',
-    onClick: async () => { await api.runDiagnostics(); },
+    disabled: !nodeReport,
+    onClick: checkNode,
   });
 
-  if (!h.checks || !h.checks.length) {
+  if (h.error) {
+    fill(body, c.note(h.error, { title: 'Node check failed', tone: 'bad' }));
+  } else if (!h.checks || !h.checks.length) {
     fill(body,
       c.note('Checking your node. This can take up to thirty seconds when a backend is slow to answer.', { tone: 'info' }),
       c.skeletonRows(3, 36));
-    if (!diagnosticsRequested) {
-      diagnosticsRequested = true;
-      api.runDiagnostics().catch(() => {});
-    }
   } else {
     const failures = h.failures || 0;
     // `h.capable === false` rather than a truthiness test: it is undefined while the checks are
     // still arriving, and undefined must not read as "this node cannot swap".
     const blocked = h.capable === false;
     fill(body,
-      c.checkList(h.checks, { showPassing: true }),
+      c.checkList(h.checks.filter((check) => check.name !== 'paykit' || check.status === 'fail'
+        || (check.status === 'warn' && !check.remedy)), { showPassing: true }),
       failures === 0
         ? c.note('Everything the engine needs is reachable.', { tone: 'ok' })
         : !blocked
@@ -247,7 +281,7 @@ function nodeStep(advance, snap) {
   }
 
   const blocked = h.capable === false;
-  const canContinue = !blocked || role !== 'taker';
+  const canContinue = Boolean(nodeReport) && (!blocked || role !== 'taker');
 
   return c.card({ title: 'Your node', actions: [rerun] },
     body,
@@ -257,12 +291,50 @@ function nodeStep(advance, snap) {
         label: blocked ? 'Continue anyway' : 'Continue',
         variant: 'primary',
         disabled: !canContinue,
-        onClick: () => advance(4),
+        onClick: () => advance(offersPaykit(snap) ? 4 : 5),
       })));
 }
 
+function paykitStep() {
+  const check = nodeReport?.checks?.find((item) => item.name === 'paykit');
+  const ready = publishedGeneration != null || check?.status === 'pass';
+  const mismatch = check?.status === 'fail';
+  const busy = publishing || snapshot.setup?.publishingPaykit;
+  const next = () => advance(5);
+  return c.card({ title: 'Paykit discovery' },
+    el('p', { text: 'Paykit lets wallets find your public swap offer on your Pubky homeserver. You can also share your pubky directly.' }),
+    ready ? c.note('Your Paykit identity is ready. Your provider will publish its offer when it can accept swaps.', { tone: 'ok' })
+      : mismatch ? c.note(check.detail, { tone: 'bad', quoted: check.remedy })
+      : el('p.muted', { text: 'Publish your app registration, routing key authorization and signing key delegation once. You can do this later in Settings under Identity.' }),
+    publishError ? c.note(publishError, { title: 'Could not publish Paykit identity', tone: 'bad' }) : null,
+    el('div.actions', {},
+      c.button({ label: 'Back', disabled: busy, onClick: () => advance(3) }),
+      c.button({ label: ready ? 'Continue' : 'Set up later', disabled: busy, onClick: next }),
+      ready || mismatch ? null : c.button({
+        label: busy ? 'Publishing' : 'Publish Paykit identity',
+        variant: 'primary', disabled: busy, onClick: publishIdentity,
+      })));
+}
+
+async function publishIdentity() {
+  if (publishing) return;
+  publishing = true;
+  publishError = null;
+  const identity = probed;
+  draw();
+  try {
+    const result = await api.setupPaykit();
+    if (identity === probed) publishedGeneration = result.generation;
+  } catch (error) {
+    if (identity === probed) publishError = error.message;
+  } finally {
+    publishing = false;
+    if (step === 4) draw();
+  }
+}
+
 function doneStep(advance, snap) {
-  const pubky = snap.provider.pubky || probed;
+  const pubky = probed || snap.provider.pubky;
   const taker = role === 'taker';
 
   const finish = c.button({
@@ -295,5 +367,5 @@ function doneStep(advance, snap) {
       ['Confirmations', String(s.confirmations)],
     ]),
     el('p.small.faint', { style: { 'margin-top': 'var(--s-3)' }, text: 'You can change all of this on the Earn tab.' }),
-    el('div.actions', {}, c.button({ label: 'Back', onClick: () => advance(3) }), finish));
+    el('div.actions', {}, c.button({ label: 'Back', onClick: () => advance(offersPaykit(snap) ? 4 : 3) }), finish));
 }

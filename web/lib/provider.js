@@ -72,6 +72,7 @@ class Provider {
     this.fatal = null;
     this.stopping = false;
     this.statusPort = STATUS_PORT;
+    this.paykitPublishedAt = 0;
     this.enqueue = createQueue();
   }
 
@@ -121,6 +122,7 @@ class Provider {
 
     this.child = child;
     this.startedAt = Date.now();
+    this.paykitPublishedAt = 0;
     this.state = 'starting';
     this.fatal = null;
     this.logs.note('Starting the swap provider.');
@@ -290,6 +292,9 @@ class Provider {
 
     const status = this.status.value('status') || {};
     const entry = this.status.get('status');
+    // The publisher rechecks an unconfigured identity every minute. Keep its previous
+    // response from prompting a second publication while the first one takes effect.
+    const awaitingCheck = Date.now() - this.paykitPublishedAt < 90000;
     return {
       state,
       desired: this.desired,
@@ -316,6 +321,8 @@ class Provider {
       protocolVersion: status.protocol_version == null ? null : status.protocol_version,
       capable: status.capable == null ? null : status.capable,
       homeserver: status.homeserver == null ? null : Boolean(status.homeserver),
+      paykitSetupRequired: status.paykit_setup_required === true && !awaitingCheck,
+      paykitPending: awaitingCheck,
       directions: status.directions || null,
       inFlight: status.in_flight == null ? null : status.in_flight,
       committedSat: status.committed_sat == null ? null : status.committed_sat,

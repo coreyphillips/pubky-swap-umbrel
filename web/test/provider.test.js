@@ -60,6 +60,20 @@ function build() {
   return { provider, spawned, logs };
 }
 
+test('Paykit setup prompts require a confirmed missing identity and pause during publication', () => {
+  const { provider } = build();
+  assert.equal(provider.view().paykitSetupRequired, false);
+  provider.status.value = () => ({ paykit_setup_required: true });
+  assert.equal(provider.view().paykitSetupRequired, true);
+  provider.paykitPublishedAt = Date.now();
+  assert.equal(provider.view().paykitSetupRequired, false);
+  assert.equal(provider.view().paykitPending, true);
+  provider.paykitPublishedAt -= 91000;
+  assert.equal(provider.view().paykitSetupRequired, true);
+  provider.status.value = () => ({ paykit_setup_required: false });
+  assert.equal(provider.view().paykitSetupRequired, false);
+});
+
 test("a stale child's exit does not clear the running provider", async () => {
   secrets.writePhrase('abandon abandon ability able about above absent absorb abstract absurd abuse access');
   const { provider, spawned } = build();

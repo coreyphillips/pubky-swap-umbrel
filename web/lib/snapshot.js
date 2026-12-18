@@ -17,6 +17,7 @@ const path = require('node:path');
 const settings = require('./settings');
 const secrets = require('./secrets');
 const engine = require('./engine');
+const paykit = require('./paykit');
 const swapview = require('./swapview');
 const paths = require('./paths');
 
@@ -46,6 +47,7 @@ function build({ provider, statusClient, taker, notices, health }) {
       configured: secrets.isConfigured(),
       role: cfg.role,
       complete: Boolean(cfg.setupComplete),
+      publishingPaykit: paykit.isRunning(),
     },
     provider: providerView,
     health: buildHealth(statusClient, health, now),

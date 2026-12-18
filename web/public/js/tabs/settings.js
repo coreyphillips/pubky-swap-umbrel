@@ -11,6 +11,7 @@ import { api } from '../api.js';
 import { toast } from '../toast.js';
 import { createLogView } from '../logview.js';
 import { describeProvider, providerControls } from '../providerstate.js';
+import { needsPaykitSetup } from '../paykit.js';
 
 let logView = null;
 let advancedOpen = false;
@@ -57,6 +58,8 @@ export default {
 
 function describePaykit(snap) {
   if (snap.settings.useHomeserver === false) return 'disabled (no homeserver)';
+  if (snap.setup.publishingPaykit) return 'publishing identity';
+  if (needsPaykitSetup(snap)) return 'setup required';
   const d = snap.descriptor;
   if (d && !d.expired) {
     const ttl = d.valid_for_secs != null ? `, valid ${fmt.duration(Math.max(0, d.valid_for_secs))}` : '';
@@ -64,7 +67,7 @@ function describePaykit(snap) {
     return `published (${gen}${ttl})`;
   }
   const check = ((snap.health && snap.health.checks) || []).find((item) => item.name === 'paykit');
-  if (check && check.status === 'pass') return 'ready (descriptor pending)';
+  if (snap.provider.paykitPending || check?.status === 'pass') return 'ready (descriptor pending)';
   return 'not published yet';
 }
 
@@ -84,7 +87,9 @@ function identityCard(snap) {
   ];
   if (snap.settings.useHomeserver !== false) {
     actions.push(c.button({
-      label: 'Publish Paykit identity',
+      label: snap.setup.publishingPaykit ? 'Publishing' : 'Publish Paykit identity',
+      disabled: snap.setup.publishingPaykit,
+      variant: needsPaykitSetup(snap) ? 'primary' : undefined,
       busyLabel: 'Publishing',
       onClick: async () => {
         try {
@@ -98,7 +103,7 @@ function identityCard(snap) {
               : `Paykit identity published (generation ${res.generation})`,
             'ok',
           );
-          api.runDiagnostics().catch(() => {});
+          if (!snap.provider.running) api.runDiagnostics().catch(() => {});
         } catch (e) {
           toast(e.message, 'bad');
         }
@@ -114,6 +119,7 @@ function identityCard(snap) {
       ['Role', { earn: 'earning only', taker: 'swapping your own funds only', both: 'both' }[snap.setup.role]],
       ['Paykit discovery', describePaykit(snap)],
     ]),
+    needsPaykitSetup(snap) ? c.note('Publish your registration and public keys to your Pubky homeserver once. Your provider will recheck within a minute and publish its offer automatically.', { tone: 'info' }) : null,
     el('p.small.muted', { style: { 'margin-top': 'var(--s-3)' } },
       'Replacing your identity gives you a different pubky. Anyone holding the old one will not reach you.'),
     el('div.actions', {}, ...actions));

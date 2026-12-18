@@ -12,6 +12,7 @@ import * as c from '../components.js';
 import { api } from '../api.js';
 import { toast } from '../toast.js';
 import { describeProvider, providerControls } from '../providerstate.js';
+import { paykitPrompt } from '../paykit.js';
 
 let fields = null;
 let dirty = false;
@@ -30,7 +31,7 @@ export default {
   },
 
   render(root, snap) {
-    fill(root.querySelector('#earnState'), providerCard(snap));
+    fill(root.querySelector('#earnState'), providerCard(snap), paykitPrompt(snap));
     fill(root.querySelector('#earnEarnings'), earningsCard(snap));
     // Never rebuild the form while it holds unsaved edits.
     if (!dirty) fill(root.querySelector('#earnRates'), ratesCard(snap));

@@ -165,7 +165,8 @@ function childEnv(configPath, extra = {}) {
     PATH: process.env.PATH || '/usr/local/bin:/usr/bin:/bin',
     HOME: process.env.HOME || '/tmp',
     LANG: process.env.LANG || 'C.UTF-8',
-    RUST_LOG: process.env.RUST_LOG || 'info',
+    // Health probes open two sockets every 15 seconds. Keep connection warnings and errors.
+    RUST_LOG: process.env.RUST_LOG || 'info,electrum_client::raw_client=warn',
     // This log is read in a browser, not a terminal. tracing colourises whenever it is not
     // writing to a tty, so without this every line arrives wrapped in escape sequences.
     NO_COLOR: '1',

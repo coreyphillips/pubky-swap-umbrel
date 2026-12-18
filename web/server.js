@@ -170,10 +170,16 @@ const routes = [
 
   ['POST', '/api/paykit/setup', async (req, res) => {
     guardMutation(req);
-    const result = await paykit.setup({ logs });
-    statusClient.refresh('descriptor');
+    const publication = paykit.setup({ logs });
     broadcast();
-    sendJson(res, 200, result);
+    try {
+      const result = await publication;
+      provider.paykitPublishedAt = Date.now();
+      statusClient.refresh('descriptor');
+      sendJson(res, 200, result);
+    } finally {
+      broadcast();
+    }
   }],
 
   ['POST', '/api/identity/clear', async (req, res) => {

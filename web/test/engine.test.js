@@ -16,6 +16,19 @@ process.env.NETWORK = 'mainnet';
 const paths = require('../lib/paths');
 const engine = require('../lib/engine');
 
+test('routine Electrum connects are quiet by default and operators can opt back in', () => {
+  const previous = process.env.RUST_LOG;
+  try {
+    delete process.env.RUST_LOG;
+    assert.equal(engine.childEnv('config.toml').RUST_LOG, 'info,electrum_client::raw_client=warn');
+    process.env.RUST_LOG = 'debug,electrum_client::raw_client=trace';
+    assert.equal(engine.childEnv('config.toml').RUST_LOG, process.env.RUST_LOG);
+  } finally {
+    if (previous === undefined) delete process.env.RUST_LOG;
+    else process.env.RUST_LOG = previous;
+  }
+});
+
 /**
  * The engine layers config file, environment and flags, most specific last, so an environment
  * variable does not merely *locate* the config file, it overrides what is inside it.

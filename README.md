@@ -45,6 +45,18 @@ Do not uninstall or reset the app to update it.
 Reopen or reload the dashboard after the update, confirm the expected provider pubky and network,
 and use **Overview > Connect**. The diagnostic report shows the installed dashboard version.
 
+## Paykit discovery
+
+When setting up a provider with a Pubky homeserver, choose **Publish Paykit identity** to
+let wallets discover your public offer. The app registers Pubky Swap, authorizes your
+routing key and delegates signing on your homeserver. **Set up later** keeps direct
+connections available. Taker-only and homeserver-free setups skip this step.
+
+Existing providers can use **Settings > Identity > Publish Paykit identity**. The running
+provider checks again after a minute. Allow another 30 seconds for **Paykit discovery**
+to show **published**. No restart is needed. If the homeserver is unavailable, retry
+publication when it recovers.
+
 ## Electrs, Fulcrum or ElectrumX
 
 Any of the three, and none of them is required to install. Pick yours in the app: there is a
@@ -62,6 +74,9 @@ The swap engine speaks plain Electrum protocol and nothing beyond it: script his
 unspents, transaction get and broadcast, block headers, and `estimatefee`. The full HTLC engine,
 reorg detection and funding-wallet test suites run green against a real Fulcrum as well as
 against Electrs.
+
+The app keeps Electrum warnings and errors in the provider log. Set `RUST_LOG=info` on the
+app container to include individual Electrum connection attempts during troubleshooting.
 
 ## What the app does
 
@@ -232,9 +247,10 @@ operator can point the provider at a [beignet](https://github.com/coreyphillips/
 instead of LND without a different image. `iroh` is the doorbell someone handed only your pubky
 rings, and what lets a provider serve clients holding a scoped Pubky session rather than an
 account key, which is how the mobile apps sign in. `PUBKY_SWAP_REF` selects the upstream commit.
-The default is `03216e6b415a95da57b5bb7c03a1d9802115598e`, built with Rust 1.95.0 and the upstream
-lockfile. The image also includes `swap-identity`, an offline helper using the same recovery
-implementation. It prints the public key without opening a network connection or creating a swap.
+The Dockerfile pins [`d813549`](https://github.com/coreyphillips/pubky-swap/commit/d813549b553ffe7a75448d16581c46e7f81c5776)
+and uses Rust 1.95.0 with the upstream lockfile. The image also includes `swap-identity`,
+an offline helper using the same recovery implementation. It prints the public key without
+opening a network connection or creating a swap.
 
 ## Running the tests
 

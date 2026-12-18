@@ -24,6 +24,7 @@ class El {
   constructor(tag) {
     this.tagName = String(tag || 'div').toUpperCase();
     this.childNodes = [];
+    this.listeners = {};
     this.attributes = {};
     this.dataset = {};
     this.classList = new ClassList();
@@ -38,6 +39,12 @@ class El {
   get className() { return this.classList.value; }
   set className(v) { this.classList.set = new Set(String(v).split(/\s+/).filter(Boolean)); }
   get firstChild() { return this.childNodes[0] || null; }
+  get children() { return this.childNodes.filter((child) => child.tagName !== '#TEXT'); }
+  get disabled() { return this.getAttribute('disabled') != null; }
+  set disabled(value) {
+    if (value) this.setAttribute('disabled', '');
+    else this.removeAttribute('disabled');
+  }
 
   appendChild(node) {
     if (node instanceof Frag) {
@@ -71,8 +78,11 @@ class El {
   setAttribute(k, v) { this.attributes[k] = String(v); if (k === 'id') this.id = String(v); }
   getAttribute(k) { return this.attributes[k] ?? null; }
   removeAttribute(k) { delete this.attributes[k]; }
-  addEventListener() {}
-  removeEventListener() {}
+  addEventListener(type, handler) { (this.listeners[type] ||= new Set()).add(handler); }
+  removeEventListener(type, handler) { this.listeners[type]?.delete(handler); }
+  async fire(type) {
+    for (const handler of this.listeners[type] || []) await handler({ target: this });
+  }
   focus() {}
 
   get textContent() {
