@@ -11,6 +11,9 @@ negotiation ride on the [Pubky](https://pubky.org) network.
 > regtest against real LND, and every fund-touching path has regression tests that fail without
 > their fix. It has **not** had a third-party security review. Atomic-swap bugs can lose funds.
 > Start with small limits and only risk what you can afford to lose.
+>
+> You run your own swap service, independently of Synonym. You are responsible for your funds, your
+> node and complying with the laws where you live. Provided “as is” under the MIT license.
 
 ## Install
 
@@ -263,4 +266,7 @@ behaviours where a regression would cost money or leak a secret, rather than aim
 
 ## License
 
-MIT
+MIT. See [LICENSE](LICENSE).
+
+You run your own swap service, independently of Synonym. You are responsible for your funds, your
+node and complying with the laws where you live. Provided “as is” under the MIT license.
