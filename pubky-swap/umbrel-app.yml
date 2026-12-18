@@ -2,7 +2,7 @@ manifestVersion: 1
 id: pubky-swap
 category: bitcoin
 name: Pubky Swap
-version: "0.2.9"
+version: "0.2.10"
 tagline: Run a self-hosted Lightning to on-chain swap provider on your own node
 icon: https://raw.githubusercontent.com/coreyphillips/pubky-swap-umbrel/main/pubky-swap/icon.svg
 gallery:
@@ -45,21 +45,22 @@ dependencies:
   # whichever server is installed without declaring anything.
   - lightning
 releaseNotes: >-
-  Redesigned the dashboard UI and app icon to match pubky-app with an obsidian dark theme
-  (#05050a), electric lime brand accents (#c8ff00), self-hosted Inter Tight typography,
-  full-pill controls, and updated 2x retina store gallery screenshots.
+  If you use a Pubky homeserver, you can publish your Paykit identity during provider
+  setup or choose Set up later. Existing providers can publish from Settings > Identity.
+  The provider checks again within a minute. No restart is needed.
 
 
-  Built on the pubky-swap 93b9cb0 engine with Paykit identity setup and descriptor status,
-  optional homeserver-free mode, configurable funding window, and HTTPS wake gateway support.
+  Peer discovery now reads keys directly from your follow list and spaces out the first
+  inbox checks to reduce PKARR rate limiting. The log hides routine Electrum connection
+  attempts by default and still shows warnings and errors.
 
 
-  Updating from 0.2.5 through 0.2.8 needs no storage migration. Updating from 0.2.4 or earlier
-  still requires the storage migration introduced in 0.2.5: stop the app and follow
-  https://github.com/coreyphillips/pubky-swap-umbrel/blob/main/docs/STORAGE_MIGRATION.md first.
+  You can update from 0.2.5 through 0.2.9 without migrating storage. For 0.2.4 or earlier,
+  stop the app and follow https://github.com/coreyphillips/pubky-swap-umbrel/blob/v0.2.10/docs/STORAGE_MIGRATION.md
+  before updating.
 
 
-  AMD64 and ARM64 images are published together and pinned to their verified digest.
+  Built with pubky-swap d813549. The app pins the verified image index for AMD64 and ARM64.
 path: ""
 defaultUsername: ""
 defaultPassword: ""
